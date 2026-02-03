@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>for you</title>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+  <style>
+    body { 
+      margin: 0; height: 100vh; 
+      background: linear-gradient(-45deg, #e8f0eb, #fce4ec, #e0f2f1, #f3e5f5);
+      background-size: 400% 400%;
+      animation: gradientBG 15s ease infinite;
+      color: #2f3e36; font-family: 'Quicksand', sans-serif; 
+      display: flex; justify-content: center; align-items: center; 
+      overflow: hidden; position: relative;
+    } 
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .container { 
+      position: relative; z-index: 10; text-align: center; 
+      max-width: 550px; padding: 35px; 
+      background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(10px);
+      border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: 0 15px 35px rgba(0,0,0,0.05); margin: 20px; 
+    } 
+
+    .memory-game {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; margin: 20px auto; max-width: 300px;
+    }
+    .memory-card {
+      width: 80px; height: 80px; background: #9db8a0;
+      border-radius: 15px; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; font-size: 30px;
+      color: transparent; transition: 0.3s;
+    }
+    .memory-card.flipped { background: white; color: #2f3e36; transform: rotateY(180deg); }
+    .memory-card.matched { background: #fce4ec; cursor: default; color: #2f3e36; }
+
+    /* Path Game Styling */
+    .path-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: 5px; margin: 20px auto; max-width: 250px;
+    }
+    .cell {
+      width: 45px; height: 45px; background: white;
+      border-radius: 8px; display: flex; align-items: center;
+      justify-content: center; font-size: 20px; cursor: pointer;
+    }
+    .cell.wall { background: #9db8a0; cursor: default; }
+    .cell.current { background: #ff8a8a; }
+
+    .message-text { min-height: 100px; display: flex; align-items: center; justify-content: center; line-height: 1.6; }
+    
+    .fade-trigger { animation: fadeIn 1.2s ease forwards; }
+    @keyframes fadeIn { 
+      from { opacity: 0; transform: translateY(10px); } 
+      to { opacity: 1; transform: translateY(0); } 
+    }
+
+    .hidden { display: none !important; }
+    button { margin-top: 25px; padding: 12px 30px; border: none; border-radius: 30px; cursor: pointer; background: #9db8a0; color: white; font-family: inherit; font-weight: 600; }
+    #vinyl { width: 200px; border-radius: 50%; animation: spin 10s linear infinite; border: 8px solid #333; margin-top: 20px; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <audio id="bgMusic" src="song.mp3" preload="auto" loop></audio>
+
+  <div class="container fade-trigger" id="game1">
+    <h2>memory match</h2>
+    <p>match the pairs to proceed</p>
+    <div class="memory-game" id="memoryGrid"></div>
+  </div>
+
+  <div class="container hidden" id="game2">
+    <h2>the path</h2>
+    <p>tap the squares to move the ❤️ to the 📍</p>
+    <div class="path-grid" id="pathGrid"></div>
+    <div style="font-size: 0.8rem; color: #7a8c80; margin-top: 10px;">find the right way</div>
+  </div>
+
+  <div class="container hidden" id="messageBox">
+    <div id="messageText" class="message-text"></div>
+    <button onclick="nextMessage()">next</button>
+  </div>
+
+  <div class="container hidden" id="bibleScreen">
+    <div style="font-family: 'Playfair Display', serif; font-size: 1.4rem; font-style: italic;">"Since you are precious in my sight, you have been honored, and I love you."</div>
+    <div style="margin-top: 15px; font-weight: 600;">Isaiah 43:4 (NIV)</div>
+    <button onclick="showSong()">next</button>
+  </div>
+
+  <div class="container hidden" id="songScreen">
+    <h2>Bawat Daan</h2>
+    <p>Ebe Dancel</p>
+    <img id="vinyl" src="vinyl.jpg" alt="Vinyl">
+  </div>
+
+  <script>
+    const music = document.getElementById("bgMusic");
+
+    // Sound Fix for Mobile
+    function unlockAudio() {
+        music.play().then(() => {
+            music.pause();
+            music.currentTime = 0;
+        }).catch(() => {});
+        window.removeEventListener('click', unlockAudio);
+        window.removeEventListener('touchstart', unlockAudio);
+    }
+    window.addEventListener('click', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio);
+
+    // GAME 1: MEMORY
+    const symbols = ['❤', '🌸', '✨', '❤', '🌸', '✨'];
+    let flipped = [], matches = 0;
+    function initMemory() {
+      const grid = document.getElementById("memoryGrid");
+      symbols.sort(() => Math.random() - 0.5);
+      symbols.forEach(s => {
+        const card = document.createElement("div");
+        card.className = "memory-card"; card.dataset.symbol = s; card.innerText = s;
+        card.onclick = () => {
+          if (flipped.length < 2 && !card.classList.contains('flipped')) {
+            card.classList.add('flipped'); flipped.push(card);
+            if (flipped.length === 2) setTimeout(checkMatch, 600);
+          }
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function checkMatch() {
+      if (flipped[0].dataset.symbol === flipped[1].dataset.symbol) {
+        flipped.forEach(c => c.classList.add('matched'));
+        matches++;
+        if (matches === 3) {
+            setTimeout(() => {
+                document.getElementById("game1").classList.add("hidden");
+                const g2 = document.getElementById("game2");
+                g2.classList.remove("hidden");
+                g2.classList.add("fade-trigger");
+                initPathGame();
+            }, 800);
+        }
+      } else { flipped.forEach(c => c.classList.remove('flipped')); }
+      flipped = [];
+    }
+
+    // GAME 2: PATH (Tap-to-move)
+    const gridData = [
+      'P', ' ', 'W', ' ', ' ',
+      'W', ' ', 'W', ' ', 'W',
+      ' ', ' ', ' ', ' ', ' ',
+      ' ', 'W', 'W', 'W', ' ',
+      ' ', ' ', ' ', 'W', 'G'
+    ];
+    let currentIndex = 0;
+    function initPathGame() {
+      const gridEl = document.getElementById("pathGrid");
+      gridEl.innerHTML = '';
+      gridData.forEach((type, idx) => {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        if (type === 'W') cell.classList.add('wall');
+        if (idx === currentIndex) { cell.classList.add('current'); cell.innerText = '❤️'; }
+        if (type === 'G') cell.innerText = '📍';
+        
+        cell.onclick = () => movePlayer(idx);
+        gridEl.appendChild(cell);
+      });
+    }
+
+    function movePlayer(targetIdx) {
+      const isNeighbor = (
+        targetIdx === currentIndex - 1 || targetIdx === currentIndex + 1 ||
+        targetIdx === currentIndex - 5 || targetIdx === currentIndex + 5
+      );
+      if (isNeighbor && gridData[targetIdx] !== 'W') {
+        currentIndex = targetIdx;
+        initPathGame();
+        if (gridData[currentIndex] === 'G') {
+          setTimeout(proceedToSurprise, 500);
+        }
+      }
+    }
+
+    function proceedToSurprise() {
+      music.play();
+      document.getElementById("game2").classList.add("hidden");
+      const msgBox = document.getElementById("messageBox");
+      msgBox.classList.remove("hidden");
+      msgBox.classList.add("fade-trigger");
+      updateMessage();
+    }
+
+    // SURPRISE MESSAGES
+    const messageParts = [
+      "happy valentine’s day!",
+      "i really hope your heart and mind are always happy and at peace. i know you’re capable of that because you’re such a sentimental person, and the way you see life, even when things get messy, is always positive. that’s something i’ve always admired about you, and it’s something i’ve learned from you too.",
+      "sometimes i really feel like God sent you into my life, even if i still don’t fully get why. you give me a kind of peace i’ve never really felt from the people around me, or from the environment i grew up in.",
+      "whenever i talk to you, everything feels lighter, like the weight in my chest slowly eases. it’s that kind of comfort that’s rare to find, and maybe that’s why i get scared sometimes.",
+      "i’m scared that by being distant or not saying enough, i might end up hurting you without meaning to.",
+      "it’s funny how i can say things to you that i’ve never said to anyone else. you make me feel safe enough to be honest and vulnerable, and that’s really rare.",
+      "even if things get complicated or messy sometimes, i’ll always be grateful for everything you’ve given me just by being yourself.",
+      "totoo palang ang sarap magmahal ng taong mahal ang sarili nila HAHAHAHA. because of you, i’ve slowly learned how to love myself more too, how to think positively, and how to notice the good things around me.",
+      "lately, i realized that ever since i met you, so many things in me have changed. i can’t even list them all, but i want you to know that you’re a huge reason why. somehow, you helped me find myself again.",
+      "it’s wild to realize how much someone can affect you without even trying, just by being who they are. you’ve made me want to be better, to see life differently, and to appreciate myself more. and i don’t think i can ever fully thank you for that.",
+      "higit pa sa pasasalamat ang nararamdaman ko dahil naging bahagi ka ng kwento ko. hindi mo lang binago ang pananaw ko sa buhay, binigyan mo ako ng rason para maniwala na may mga tao pa palang tapat at handang umunawa nang walang kapalit.",
+      "you stayed when you didn't have to. you could have turned away when things got heavy, but you chose to remain. you listened to my silence and understood my pain even when i didn't know how to speak or put my feelings into words.",
+      "you sat with me in the mess and didn't ask me to clean it up before you’d offer your hand. that kind of unconditional presence is a miracle, and it’s the reason i’ve started to believe in the goodness of people again. you’ve become my proof that there is still heart left in this world.",
+      "i hope you know that your existence alone is a gift, not just to me, but to the world around you. you carry a certain kind of light that doesn't just brighten a room, it settles the storms in people like me. i hope you never lose that, and i hope you always remember to be as kind to yourself as you are to everyone else.",
+      "sana wag mong kakalimutan na deserve mo rin lahat ng pagmamahal at pasensya na binibigay mo sa iba. you spend so much time being a light for others, so i hope today, and every day, you feel that light coming back to you too.",
+      "so happy valentine’s day again. thank you for being patient with me, for understanding my silences, and for simply being the person you are. you are so, so loved."
+    ];
+    let msgIdx = 0;
+
+    function updateMessage() {
+      const el = document.getElementById("messageText");
+      el.classList.remove("fade-trigger");
+      void el.offsetWidth; 
+      el.innerText = messageParts[msgIdx];
+      el.classList.add("fade-trigger");
+    }
+
+    function nextMessage() {
+      if(msgIdx < messageParts.length - 1){ 
+        msgIdx++; 
+        updateMessage(); 
+      } else {
+        document.getElementById("messageBox").classList.add("hidden");
+        const bs = document.getElementById("bibleScreen");
+        bs.classList.remove("hidden");
+        bs.classList.add("fade-trigger");
+      }
+    }
+    
+    function showSong() {
+      document.getElementById("bibleScreen").classList.add("hidden");
+      const ss = document.getElementById("songScreen");
+      ss.classList.remove("hidden");
+      ss.classList.add("fade-trigger");
+    }
+
+    initMemory();
+  </script>
+</body>
+</html>
